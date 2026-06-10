@@ -1,0 +1,52 @@
+name: Fotbal EVP Radar na Web
+
+on:
+  schedule:
+    # Automaticky každý den v 10:00 dopoledne našeho času (08:00 UTC)
+    - cron: '0 8 * * *' 
+  workflow_dispatch: # Přidá tlačítko na web, abys to mohl kdykoliv spustit ručně
+
+# Povolení pro GitHub, aby mohl vygenerovaný web sám publikovat
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stáhnout kód z GitHubu
+        uses: actions/checkout@v4
+
+      - name: Nastavit Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Nainstalovat prohlížeč a knihovny
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright requests
+          python -m playwright install chromium
+
+      - name: Spustit EVP skript (vytvoří index.html)
+        run: |
+          sudo apt-get install -y xvfb
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" python3 Football.py
+
+      - name: Zabalit vygenerovaný web
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.' # Vezme celou složku, kde se objevil nový index.html
+
+      - name: Publikovat web na internet
+        id: deployment
+        uses: actions/deploy-pages@v4
